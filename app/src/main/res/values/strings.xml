@@ -1,3 +1,30 @@
 <resources>
     <string name="app_name">Water Drinking Reminder</string>
+
+    <string name="progress_format">%1$d / %2$d ml</string>
+    <string name="reminder_status_active">Reminder: every %1$d minutes</string>
+    <string name="reminder_status_off">Reminder: off</string>
+
+    <string name="label_reminder_interval">Reminder Interval</string>
+    <string name="btn_interval_30">Every 30 minutes</string>
+    <string name="btn_interval_60">Every 60 minutes</string>
+    <string name="btn_interval_90">Every 90 minutes</string>
+    <string name="btn_stop_reminder">Stop Reminder</string>
+    <string name="btn_add_glass">I drank a glass (250 ml)</string>
+    <string name="btn_set_goal">Set Daily Goal</string>
+
+    <string name="dialog_set_goal_title">Set daily goal (ml)</string>
+    <string name="dialog_set_goal_positive">Save</string>
+    <string name="dialog_set_goal_negative">Cancel</string>
+    <string name="dialog_set_goal_error">Enter a value between %1$d and %2$d ml</string>
+
+    <string name="toast_permission_denied">Notifications are off, so reminders won\'t appear. You can still log water manually.</string>
+    <string name="toast_goal_updated">Daily goal updated</string>
+
+    <string name="notification_reminder_title">Drink Water</string>
+    <string name="notification_reminder_text">Time to drink water 💧</string>
+    <string name="notification_reminder_action">I drank water</string>
+    <string name="notification_confirmation_title">Good job 💧</string>
+    <string name="notification_confirmation_text">Progress: %1$d / %2$d ml</string>
+    <string name="notification_channel_name">Water Reminder</string>
 </resources>

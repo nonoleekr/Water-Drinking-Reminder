@@ -1,10 +1,14 @@
 package com.example.waterdrinkingreminder
 
-import android.app.NotificationManager
+import android.Manifest
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 
 class DrinkReceiver : BroadcastReceiver() {
 
@@ -13,14 +17,26 @@ class DrinkReceiver : BroadcastReceiver() {
 
         val (intake, goal) = WaterTracker.getProgress(context)
 
-        val notification = NotificationCompat.Builder(context, "water_channel")
+        val notificationManager = NotificationManagerCompat.from(context)
+        // Dismiss the reminder that was just acted on so it doesn't linger in the shade.
+        notificationManager.cancel(WaterReminderWorker.REMINDER_NOTIFICATION_ID)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ActivityCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+
+        val notification = NotificationCompat.Builder(context, WaterReminderWorker.CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("Good job 💧")
-            .setContentText("Progress: $intake / $goal ml")
+            .setContentTitle(context.getString(R.string.notification_confirmation_title))
+            .setContentText(context.getString(R.string.notification_confirmation_text, intake, goal))
+            .setAutoCancel(true)
             .build()
 
-        val manager =
-            context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        manager.notify(1001, notification)
+        notificationManager.notify(WaterReminderWorker.CONFIRMATION_NOTIFICATION_ID, notification)
     }
 }

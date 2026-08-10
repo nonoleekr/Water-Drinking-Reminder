@@ -6,11 +6,15 @@ import android.app.NotificationManager
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.text.InputType
 import android.widget.Button
+import android.widget.EditText
+import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
@@ -19,12 +23,38 @@ import java.util.concurrent.TimeUnit
 
 class MainActivity : AppCompatActivity() {
 
+    private lateinit var progressText: TextView
+    private lateinit var progressBar: ProgressBar
+    private lateinit var reminderStatusText: TextView
+
+    private val notificationPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (!granted) {
+                Toast.makeText(this, R.string.toast_permission_denied, Toast.LENGTH_LONG).show()
+            }
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
+        progressText = findViewById(R.id.progressText)
+        progressBar = findViewById(R.id.progressBar)
+        reminderStatusText = findViewById(R.id.reminderStatusText)
+
         createNotificationChannel()
+        requestNotificationPermissionIfNeeded()
         updateProgress()
+        updateReminderStatus()
+
+        findViewById<Button>(R.id.btnAddGlass).setOnClickListener {
+            WaterTracker.addDrink(this)
+            updateProgress()
+        }
+
+        findViewById<Button>(R.id.btnSetGoal).setOnClickListener {
+            showSetGoalDialog()
+        }
 
         findViewById<Button>(R.id.btn30).setOnClickListener {
             startWaterReminder(30)
@@ -43,6 +73,24 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        updateProgress()
+        updateReminderStatus()
+    }
+
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+
+        val granted = ContextCompat.checkSelfPermission(
+            this, Manifest.permission.POST_NOTIFICATIONS
+        ) == PackageManager.PERMISSION_GRANTED
+
+        if (!granted) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
     private fun startWaterReminder(intervalMinutes: Long) {
         val workRequest =
             PeriodicWorkRequestBuilder<WaterReminderWorker>(
@@ -54,18 +102,23 @@ class MainActivity : AppCompatActivity() {
             ExistingPeriodicWorkPolicy.REPLACE,
             workRequest
         )
+        WaterTracker.setIntervalMinutes(this, intervalMinutes)
+        updateReminderStatus()
+        requestNotificationPermissionIfNeeded()
     }
 
     private fun stopWaterReminder() {
         WorkManager.getInstance(this)
             .cancelUniqueWork("water_reminder")
+        WaterTracker.clearInterval(this)
+        updateReminderStatus()
     }
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
-                "water_channel",
-                "Water Reminder",
+                WaterReminderWorker.CHANNEL_ID,
+                getString(R.string.notification_channel_name),
                 NotificationManager.IMPORTANCE_DEFAULT
             )
             val manager = getSystemService(NotificationManager::class.java)
@@ -75,12 +128,44 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateProgress() {
         val (intake, goal) = WaterTracker.getProgress(this)
-        findViewById<TextView>(R.id.progressText).text =
-            "$intake / $goal ml"
+        progressText.text = getString(R.string.progress_format, intake, goal)
+        progressBar.max = goal
+        progressBar.progress = intake.coerceIn(0, goal)
     }
 
-    override fun onResume() {
-        super.onResume()
-        updateProgress()
+    private fun updateReminderStatus() {
+        val interval = WaterTracker.getIntervalMinutes(this)
+        reminderStatusText.text = if (interval != null) {
+            getString(R.string.reminder_status_active, interval)
+        } else {
+            getString(R.string.reminder_status_off)
+        }
+    }
+
+    private fun showSetGoalDialog() {
+        val input = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setText(WaterTracker.getGoal(this@MainActivity).toString())
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle(R.string.dialog_set_goal_title)
+            .setView(input)
+            .setPositiveButton(R.string.dialog_set_goal_positive) { _, _ ->
+                val value = input.text.toString().toIntOrNull()
+                if (value == null || value < WaterTracker.MIN_GOAL || value > WaterTracker.MAX_GOAL) {
+                    Toast.makeText(
+                        this,
+                        getString(R.string.dialog_set_goal_error, WaterTracker.MIN_GOAL, WaterTracker.MAX_GOAL),
+                        Toast.LENGTH_LONG
+                    ).show()
+                } else {
+                    WaterTracker.setGoal(this, value)
+                    updateProgress()
+                    Toast.makeText(this, R.string.toast_goal_updated, Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNegativeButton(R.string.dialog_set_goal_negative, null)
+            .show()
     }
 }
