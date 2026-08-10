@@ -52,6 +52,17 @@ class MainActivity : AppCompatActivity() {
             updateProgress()
         }
 
+        findViewById<Button>(R.id.btnAddCustom).setOnClickListener {
+            showAddCustomAmountDialog()
+        }
+
+        findViewById<Button>(R.id.btnUndoDrink).setOnClickListener {
+            val undone = WaterTracker.undoLastDrink(this)
+            updateProgress()
+            val messageRes = if (undone) R.string.toast_undo_success else R.string.toast_undo_nothing
+            Toast.makeText(this, messageRes, Toast.LENGTH_SHORT).show()
+        }
+
         findViewById<Button>(R.id.btnSetGoal).setOnClickListener {
             showSetGoalDialog()
         }
@@ -163,6 +174,35 @@ class MainActivity : AppCompatActivity() {
                     WaterTracker.setGoal(this, value)
                     updateProgress()
                     Toast.makeText(this, R.string.toast_goal_updated, Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNegativeButton(R.string.dialog_set_goal_negative, null)
+            .show()
+    }
+
+    private fun showAddCustomAmountDialog() {
+        val input = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle(R.string.dialog_add_custom_title)
+            .setView(input)
+            .setPositiveButton(R.string.dialog_add_custom_positive) { _, _ ->
+                val value = input.text.toString().toIntOrNull()
+                if (value == null || value < WaterTracker.MIN_CUSTOM_AMOUNT || value > WaterTracker.MAX_CUSTOM_AMOUNT) {
+                    Toast.makeText(
+                        this,
+                        getString(
+                            R.string.dialog_add_custom_error,
+                            WaterTracker.MIN_CUSTOM_AMOUNT,
+                            WaterTracker.MAX_CUSTOM_AMOUNT
+                        ),
+                        Toast.LENGTH_LONG
+                    ).show()
+                } else {
+                    WaterTracker.addDrink(this, value)
+                    updateProgress()
                 }
             }
             .setNegativeButton(R.string.dialog_set_goal_negative, null)

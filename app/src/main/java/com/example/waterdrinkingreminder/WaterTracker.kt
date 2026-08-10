@@ -11,11 +11,14 @@ object WaterTracker {
     private const val KEY_INTAKE = "intake"
     private const val KEY_GOAL = "goal"
     private const val KEY_INTERVAL_MINUTES = "interval_minutes"
+    private const val KEY_LAST_DRINK_AMOUNT = "last_drink_amount"
 
     const val DEFAULT_GOAL = 2000 // ml
     const val GLASS_SIZE = 250 // ml
     const val MIN_GOAL = 500 // ml
     const val MAX_GOAL = 10000 // ml
+    const val MIN_CUSTOM_AMOUNT = 1 // ml
+    const val MAX_CUSTOM_AMOUNT = 5000 // ml, a single entry can't exceed this
 
     fun addDrink(context: Context, amountMl: Int = GLASS_SIZE) {
         val prefs = prefs(context)
@@ -25,7 +28,24 @@ object WaterTracker {
         val updated = (current + amountMl).coerceAtLeast(0)
         prefs.edit()
             .putInt(KEY_INTAKE, updated)
+            .putInt(KEY_LAST_DRINK_AMOUNT, amountMl)
             .apply()
+    }
+
+    /** Reverses the most recent [addDrink] call. Returns false if there's nothing to undo. */
+    fun undoLastDrink(context: Context): Boolean {
+        val prefs = prefs(context)
+        resetIfNewDay(prefs)
+
+        val lastAmount = prefs.getInt(KEY_LAST_DRINK_AMOUNT, 0)
+        if (lastAmount <= 0) return false
+
+        val current = prefs.getInt(KEY_INTAKE, 0)
+        prefs.edit()
+            .putInt(KEY_INTAKE, (current - lastAmount).coerceAtLeast(0))
+            .remove(KEY_LAST_DRINK_AMOUNT)
+            .apply()
+        return true
     }
 
     /** Returns (currentIntakeMl, dailyGoalMl) for today, resetting if the day has changed. */
@@ -72,6 +92,7 @@ object WaterTracker {
             prefs.edit()
                 .putString(KEY_DATE, today)
                 .putInt(KEY_INTAKE, 0)
+                .remove(KEY_LAST_DRINK_AMOUNT)
                 .apply()
         }
     }

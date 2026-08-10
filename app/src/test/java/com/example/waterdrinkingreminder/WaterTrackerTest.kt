@@ -3,7 +3,9 @@ package com.example.waterdrinkingreminder
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -79,5 +81,54 @@ class WaterTrackerTest {
         WaterTracker.setIntervalMinutes(context, 30L)
         WaterTracker.clearInterval(context)
         assertNull(WaterTracker.getIntervalMinutes(context))
+    }
+
+    @Test
+    fun `addDrink accepts a custom amount`() {
+        WaterTracker.addDrink(context, 500)
+        val (intake, _) = WaterTracker.getProgress(context)
+        assertEquals(500, intake)
+    }
+
+    @Test
+    fun `undoLastDrink reverses the most recent addDrink`() {
+        WaterTracker.addDrink(context, 250)
+        WaterTracker.addDrink(context, 400)
+
+        val undone = WaterTracker.undoLastDrink(context)
+
+        assertTrue(undone)
+        val (intake, _) = WaterTracker.getProgress(context)
+        assertEquals(250, intake)
+    }
+
+    @Test
+    fun `undoLastDrink is a no-op when nothing was logged`() {
+        val undone = WaterTracker.undoLastDrink(context)
+
+        assertFalse(undone)
+        val (intake, _) = WaterTracker.getProgress(context)
+        assertEquals(0, intake)
+    }
+
+    @Test
+    fun `undoLastDrink can only undo once`() {
+        WaterTracker.addDrink(context, 300)
+
+        WaterTracker.undoLastDrink(context)
+        val secondUndo = WaterTracker.undoLastDrink(context)
+
+        assertFalse(secondUndo)
+    }
+
+    @Test
+    fun `undoLastDrink never takes intake below zero`() {
+        WaterTracker.addDrink(context, 100)
+        WaterTracker.addDrink(context, -500)
+
+        WaterTracker.undoLastDrink(context)
+
+        val (intake, _) = WaterTracker.getProgress(context)
+        assertEquals(0, intake)
     }
 }
